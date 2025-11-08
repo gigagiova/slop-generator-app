@@ -225,16 +225,6 @@ const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({ user }) => {
     );
   }
 
-  /**
-   * Handles logout - clears localStorage and reloads the page
-   */
-  const handleLogout = () => {
-    if (window.confirm('Are you sure you want to logout?')) {
-      localStorage.clear();
-      window.location.reload();
-    }
-  };
-
   return (
     <div className="fixed inset-0 w-screen bg-black overflow-hidden" style={{ height: '100dvh' }}>
 

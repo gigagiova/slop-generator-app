@@ -1,52 +1,77 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import LoginScreen from './screens/LoginScreen';
 import InterestsScreen from './screens/InterestsScreen';
-import VideoFeedScreen from './screens/VideoFeedScreen'; // Import VideoFeedScreen
-import { checkUserExists, createUser } from './services/api';
+import VideoFeedScreen from './screens/VideoFeedScreen';
+import { createUser } from './services/api';
 import { User } from './types';
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [username, setUsername] = useState<string>('gigagiova');
-  const [showInterestsScreen, setShowInterestsScreen] = useState(true);
+  const [username, setUsername] = useState<string>('');
+  const [showInterestsScreen, setShowInterestsScreen] = useState(false);
 
-  /**
-   * Handles the login process.
-   * Checks if the user exists. If so, sets the user.
-   * Otherwise, prepares to show the interests screen.
-   * @param username The username entered by the user.
-   */
-  const handleLogin = useCallback(async (username: string) => {
-    try {
-      const existingUser = await checkUserExists(username);
-      if (existingUser) {
-        setUser(existingUser);
-      } else {
-        setUsername(username);
-        setShowInterestsScreen(true);
-      }
-    } catch (error) {
-      console.error('Login failed:', error);
-      // Here you might want to show an error message to the user
+  // Load user from localStorage on mount
+  useEffect(() => {
+    const storedUserId = localStorage.getItem('user_id');
+    const storedUsername = localStorage.getItem('username');
+    const storedInterests = localStorage.getItem('interests');
+    
+    if (storedUserId && storedUsername && storedInterests) {
+      setUser({
+        id: parseInt(storedUserId),
+        username: storedUsername,
+        interest_string: storedInterests,
+        created_at: ''
+      });
     }
   }, []);
 
   /**
-   * Handles the completion of the interests recording.
-   * Creates a new user with the provided username and audio data.
-   * @param interestAudio The base64 encoded audio of the user's interests.
+   * Handles the login process.
+   * Just captures the username and shows the interests screen.
+   * The user will be created after selecting interests.
+   * @param username The username entered by the user.
    */
-  const handleInterestsComplete = useCallback(async (interestAudio: string) => {
+  const handleLogin = useCallback(async (username: string) => {
+    setUsername(username);
+    setShowInterestsScreen(true);
+  }, []);
+
+  /**
+   * Handles the completion of the interests selection.
+   * Creates a new user with the provided username and selected interests.
+   * @param selectedInterests The array of selected interests.
+   */
+  const handleInterestsComplete = useCallback(async (selectedInterests: string[]) => {
     try {
-      // Since createUser returns a taskId, we can't set the user object directly.
-      // For this example, we'll assume the user is created and we could
-      // potentially poll for the user object or receive it via another mechanism.
-      // For now, let's just simulate the user being "logged in" by setting a mock user object.
-      await createUser({ username, interestAudio });
-      setUser({ id: 'temp-id', username }); // Mock user object
+      // Create user with username and selected interests
+      const response = await createUser({ 
+        username: "pippo",
+        interests: selectedInterests 
+      });
+      
+      console.log('Create user response:', response);
+      
+      // Check if response has the expected structure
+      if (!response || !response.user_id) {
+        console.error('Invalid response structure:', response);
+        throw new Error('Invalid response from server. Please check console for details.');
+      }
+      
+      // Save user data locally
+      localStorage.setItem('user_id', response.user_id.toString());
+      setUser({
+        id: response.user_id,
+        username: username,
+        interest_string: "geirge",
+        created_at: "droyd"
+      });
+      // Set user state to show video feed
       setShowInterestsScreen(false);
     } catch (error) {
       console.error('Failed to create user:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create user. Please try again.';
+      alert(errorMessage);
     }
   }, [username]);
 
@@ -64,9 +89,15 @@ function App() {
 
   return (
     <div className="App">
-      <header className="bg-gray-900 min-h-screen flex flex-col items-center justify-center text-white">
-        {memoizedContent}
-      </header>
+      {user ? (
+        // For VideoFeedScreen, render without any wrapper to allow full-screen experience
+        memoizedContent
+      ) : (
+        // For Login and Interests screens, use the centered header wrapper
+        <header className="bg-gray-900 min-h-screen flex flex-col items-center justify-center text-white">
+          {memoizedContent}
+        </header>
+      )}
     </div>
   )
 }

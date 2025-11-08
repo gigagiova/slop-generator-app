@@ -1,31 +1,59 @@
-import React, { useState } from 'react';
-import { Mic } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { getInterests } from '../services/api';
 
 interface InterestsScreenProps {
   username: string;
-  onComplete: (interestAudio: string) => void;
+  onComplete: (selectedInterests: string[]) => void;
 }
 
 /**
- * A screen that prompts the user to describe their interests using their voice.
+ * A screen that prompts the user to select their interests from a list.
  * @param username The username of the current user.
- * @param onComplete A callback function to be invoked when the audio recording is complete.
+ * @param onComplete A callback function to be invoked when interests are selected.
  */
 const InterestsScreen: React.FC<InterestsScreenProps> = ({ username, onComplete }) => {
-  const [isRecording, setIsRecording] = useState(false);
+  const [availableInterests, setAvailableInterests] = useState<string[]>([]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Load available interests on mount
+  useEffect(() => {
+    const loadInterests = async () => {
+      try {
+        const response = await getInterests();
+        setAvailableInterests(response.interests);
+        setLoading(false);
+      } catch (err) {
+        console.error('Failed to load interests:', err);
+        setError('Failed to load interests. Please try again.');
+        setLoading(false);
+      }
+    };
+    
+    loadInterests();
+  }, []);
 
   /**
-   * Handles the microphone button click.
-   * Toggles the recording state and, if stopping the recording, calls the onComplete callback
-   * with a mock base64 encoded string.
+   * Toggles the selection of an interest.
+   * @param interest The interest to toggle.
    */
-  const handleMicClick = () => {
-    if (isRecording) {
-      // For now, we'll just simulate a recording and return a mock base64 string.
-      // In a real application, you would handle the audio recording and encoding here.
-      onComplete('mock-b64-audio-string');
+  const toggleInterest = (interest: string) => {
+    if (selectedInterests.includes(interest)) {
+      setSelectedInterests(selectedInterests.filter(i => i !== interest));
+    } else {
+      setSelectedInterests([...selectedInterests, interest]);
     }
-    setIsRecording(!isRecording);
+  };
+
+  /**
+   * Handles the continue button click.
+   * Requires at least 2 interests to be selected.
+   */
+  const handleContinue = () => {
+    if (selectedInterests.length >= 2) {
+      onComplete(selectedInterests);
+    }
   };
 
   return (
@@ -34,42 +62,67 @@ const InterestsScreen: React.FC<InterestsScreenProps> = ({ username, onComplete 
       <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-gray-900 via-gray-900 to-purple-900 opacity-50"></div>
       
       {/* Content container */}
-      <div className="relative z-10 flex flex-col items-center p-4 max-w-md">
+      <div className="relative z-10 flex flex-col items-center p-4 max-w-2xl w-full">
         {/* Welcome message */}
         <h1 className="text-4xl font-bold mb-4">Welcome {username}!</h1>
         
         {/* Instructions text */}
-        <p className="text-center text-gray-300 mb-12">
-          Please describe your interests so Mossad can generate content for you.
+        <p className="text-center text-gray-300 mb-8">
+          Select at least 2 interests so that Mossad can get to know you better.
         </p>
         
-        {/* Microphone button with circular design */}
-        <button
-          onClick={handleMicClick}
-          className={`rounded-full w-20 h-20 flex items-center justify-center transform transition-all duration-300 ${
-            isRecording
-              ? 'bg-red-500 hover:bg-red-600 scale-110'
-              : 'bg-white hover:bg-gray-100 hover:scale-110'
-          }`}
-          aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
-        >
-          {/* Show microphone icon when not recording */}
-          {!isRecording && (
-            <Mic className="w-8 h-8 text-gray-900" />
-          )}
-          
-          {/* Show animated audio bars when recording */}
-          {isRecording && (
-            <div className="flex items-center gap-1.5 h-full justify-center">
-              <div className="bg-white rounded-full w-2 animate-audio-wave-1" />
-              <div className="bg-white rounded-full w-2 animate-audio-wave-2" />
-              <div className="bg-white rounded-full w-2 animate-audio-wave-3" />
-            </div>
-          )}
-        </button>
+        {/* Loading state */}
+        {loading && (
+          <div className="text-purple-300 animate-pulse">Loading interests...</div>
+        )}
         
-        {/* Recording status text */}
-        <p className="mt-6 text-purple-300 animate-pulse">{isRecording ? 'Recording...' : 'Click to record'}</p>
+        {/* Error state */}
+        {error && (
+          <div className="text-red-400 mb-4">{error}</div>
+        )}
+        
+        {/* Interests grid */}
+        {!loading && !error && (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8 w-full">
+              {availableInterests.map((interest) => (
+                <button
+                  key={interest}
+                  onClick={() => toggleInterest(interest)}
+                  className={`px-6 py-3 rounded-lg font-medium text-sm capitalize
+                    transition-all duration-200 transform hover:scale-105
+                    ${
+                      selectedInterests.includes(interest)
+                        ? 'bg-purple-600 text-white border-2 border-purple-400 shadow-lg'
+                        : 'bg-white/10 text-gray-300 border-2 border-white/20 hover:bg-white/20'
+                    }`}
+                >
+                  {interest}
+                </button>
+              ))}
+            </div>
+            
+            {/* Selected count indicator */}
+            <p className="text-sm text-gray-400 mb-4">
+              {selectedInterests.length} selected {selectedInterests.length < 2 && `(minimum 2 required)`}
+            </p>
+            
+            {/* Continue button */}
+            <button
+              onClick={handleContinue}
+              disabled={selectedInterests.length < 2}
+              className={`px-8 py-3 rounded-full font-semibold text-lg
+                transform transition-all duration-300
+                ${
+                  selectedInterests.length >= 2
+                    ? 'bg-white text-gray-900 hover:scale-110 hover:shadow-xl cursor-pointer'
+                    : 'bg-gray-600 text-gray-400 cursor-not-allowed opacity-50'
+                }`}
+            >
+              Continue
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

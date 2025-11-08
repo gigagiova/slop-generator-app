@@ -3,53 +3,63 @@ import {
   CreateUserResponse,
   FeedResponse,
   NextVideoResponse,
-  VideoResponse,
-  User,
+  VideoWithChoicesResponse,
+  InterestsResponse
 } from '../types';
 
-const API_BASE_URL = '/api'; // Assuming a proxy is set up for development
+// Base URL for the API - using the production endpoint
+const API_BASE_URL = 'https://palle.samu3l.wtf/sito/api';
 
 /**
- * Checks if a user exists.
- * @param username The username to check.
- * @returns The user object if they exist, otherwise null.
+ * Gets the list of available interests that users can select from.
+ * @returns The list of interests.
  */
-export const checkUserExists = async (username: string): Promise<User | null> => {
-  const response = await fetch(`${API_BASE_URL}/users/${username}`);
-  if (response.status === 404) {
-    return null;
-  }
+export const getInterests = async (): Promise<InterestsResponse> => {
+  const response = await fetch(`${API_BASE_URL}/interests`);
   if (!response.ok) {
-    throw new Error('Failed to check user existence');
+    throw new Error('Failed to get interests');
   }
   return response.json();
 };
 
 /**
- * Creates a new user.
+ * Creates a new user with selected interests.
+ * If the user already exists, returns the existing user.
  * @param userData The user data for creation.
  * @returns The response from the user creation endpoint.
  */
 export const createUser = async (userData: CreateUserRequest): Promise<CreateUserResponse> => {
+  console.log('Creating user with data:', userData);
+  
   const response = await fetch(`${API_BASE_URL}/users`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json'
     },
-    body: JSON.stringify(userData),
+    body: JSON.stringify(userData)
   });
+  
+  console.log('Response status:', response.status);
+  
   if (!response.ok) {
-    throw new Error('Failed to create user');
+    const errorText = await response.text();
+    console.error('Error response:', errorText);
+    throw new Error(`Failed to create user: ${response.status} - ${errorText}`);
   }
-  return response.json();
+  
+  const data = await response.json();
+  console.log('API Response:', data);
+  
+  return data;
 };
 
 /**
  * Gets the video feed for a user.
+ * Returns an array of root videos (story entries).
  * @param userId The ID of the user.
- * @returns The feed response containing a video URL or null.
+ * @returns The feed response containing an array of videos.
  */
-export const getFeed = async (userId: string): Promise<FeedResponse> => {
+export const getFeed = async (userId: number): Promise<FeedResponse> => {
   const response = await fetch(`${API_BASE_URL}/users/${userId}/feed`);
   if (!response.ok) {
     throw new Error('Failed to get feed');
@@ -58,68 +68,47 @@ export const getFeed = async (userId: string): Promise<FeedResponse> => {
 };
 
 /**
- * Requests the next segment of a video.
- * @param videoId The ID of the current video.
- * @param audioPrompt The base64 encoded audio prompt.
- * @returns The response containing the new video ID.
+ * Gets a video with its available choices.
+ * @param videoId The ID of the video.
+ * @returns The video with its choices.
  */
-export const getNextVideoSegment = async (videoId: string, audioPrompt: string): Promise<NextVideoResponse> => {
+export const getVideoWithChoices = async (videoId: number): Promise<VideoWithChoicesResponse> => {
+  const response = await fetch(`${API_BASE_URL}/videos/${videoId}/choices`);
+  if (!response.ok) {
+    throw new Error('Failed to get video with choices');
+  }
+  return response.json();
+};
+
+/**
+ * Selects a choice and gets the next video in the story.
+ * @param videoId The ID of the current video.
+ * @param choiceId The ID of the selected choice.
+ * @returns The next video in the story.
+ */
+export const selectChoice = async (videoId: number, choiceId: number): Promise<NextVideoResponse> => {
   const response = await fetch(`${API_BASE_URL}/videos/${videoId}/next`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ audioPrompt }), // Assuming the API expects this body
+    body: JSON.stringify({ choice_id: choiceId })
   });
   if (!response.ok) {
-    throw new Error('Failed to get next video segment');
+    throw new Error('Failed to select choice');
   }
   return response.json();
 };
 
 /**
- * Gets the details of a specific video.
- * @param videoId The ID of the video to retrieve.
- * @returns The video response containing a URL or null.
+ * Gets the direct download URL for a video.
+ * This uses the API proxy to avoid CORS issues.
+ * @param videoId The ID of the video.
+ * @returns The full URL to use as video source.
  */
-export const getVideo = async (videoId: string): Promise<VideoResponse> => {
-  const response = await fetch(`${API_BASE_URL}/videos/${videoId}`);
-  if (!response.ok) {
-    throw new Error('Failed to get video');
-  }
-  return response.json();
-};
-
-/**
- * Polls a function until it returns a truthy value for the 'url' property.
- * @param pollingFunction The function to call repeatedly.
- * @param interval The interval in milliseconds between polls.
- * @param timeout The maximum time in milliseconds to poll.
- * @returns A promise that resolves with the response containing the URL.
- */
-export const pollForVideo = async <T extends { url: string | null }>(
-  pollingFunction: () => Promise<T>,
-  interval = 2000,
-  timeout = 60000
-): Promise<T> => {
-  const startTime = Date.now();
-
-  const poll = async (resolve: (value: T) => void, reject: (reason?: any) => void) => {
-    if (Date.now() - startTime > timeout) {
-      return reject(new Error('Polling timed out'));
-    }
-
-    try {
-      const result = await pollingFunction();
-      if (result.url) {
-        return resolve(result);
-      } else {
-        setTimeout(() => poll(resolve, reject), interval);
-      }
-    } catch (error) {
-      return reject(error);
-    }
-  };
-
-  return new Promise(poll);
+export const getVideoDownloadUrl = (videoId: number): string => {
+  const url = `${API_BASE_URL}/videos/${videoId}/download`;
+  console.log('Generated video URL:', url);
+  console.log('API_BASE_URL:', API_BASE_URL);
+  return url;
 };

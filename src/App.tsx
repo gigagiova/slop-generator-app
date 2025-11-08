@@ -7,8 +7,8 @@ import { User } from './types';
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [username, setUsername] = useState<string>('');
-  const [showInterestsScreen, setShowInterestsScreen] = useState(false);
+  const [username, setUsername] = useState<string>('gigagiova');
+  const [showInterestsScreen, setShowInterestsScreen] = useState(true);
 
   /**
    * Handles the login process.
